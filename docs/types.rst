@@ -207,7 +207,7 @@ nested dictionaries like Django 5.1 PostgreSQL ``pool`` options), pass
   * ``pylibmc://``
 
 * Redis: ``rediscache://``, ``redis://``, or ``rediss://``
-* Valkey: ``valkey://``, or ``valkeys://``
+* Valkey: ``valkey://``, or ``valkeys://`` (uses ``django-valkey`` backend if package is installed, otherwise will use the Redis backend with the equivalent ``redis://`` or ``rediss://`` location)
 
 
 .. _environ-env-search-url:
