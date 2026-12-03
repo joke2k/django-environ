@@ -156,6 +156,102 @@ def test_rediscache_compat(django_version, django_redis_installed):
                 assert driver == redis_cache
 
 
+
+@pytest.mark.parametrize('django_valkey_installed', (True, False))
+def test_valkey_compat(django_valkey_installed):
+    with mock.patch('environ.compat.find_spec') as mock_find_spec:
+        mock_find_spec.return_value = django_valkey_installed
+        driver = environ.compat.choose_valkey_driver()
+        redis_driver = environ.compat.choose_rediscache_driver()
+
+    if django_valkey_installed:
+        assert driver == 'django_valkey.cache.ValkeyCache'
+    else:
+        assert driver == redis_driver
+
+
+VALKEY_DRIVER_SCHEMES = [
+    ('django_valkey.cache.ValkeyCache', 'valkey', 'TIMEOUT', 'CLIENT_CLASS'),
+    ('django.core.cache.backends.redis.RedisCache', 'redis', 'timeout',
+     'client_class'),
+    ('django_redis.cache.RedisCache', 'redis', 'TIMEOUT', 'CLIENT_CLASS'),
+]
+VALKEY_DRIVER_IDS = ['django_valkey', 'django', 'django_redis']
+
+
+@pytest.mark.parametrize(
+    'url,location',
+    [
+        ('valkey://127.0.0.1:6379/1', '{scheme}://127.0.0.1:6379/1'),
+        ('valkeys://127.0.0.1:6379/1', '{scheme}s://127.0.0.1:6379/1'),
+        ('valkey://:valkeypass@127.0.0.1:6379/0',
+         '{scheme}://:valkeypass@127.0.0.1:6379/0'),
+        ('valkey://host1:6379,host2:6379,host3:9999/1',
+         ['{scheme}://host1:6379/1', '{scheme}://host2:6379/1',
+          '{scheme}://host3:9999/1']),
+        ('valkey:///path/to/socket:1', 'unix:///path/to/socket:1'),
+    ],
+    ids=['valkey', 'valkeys', 'valkey_with_password', 'valkey_multiple',
+         'valkey_socket'],
+)
+@pytest.mark.parametrize('valkey_driver,scheme,timeout_key,client_class_key',
+                         VALKEY_DRIVER_SCHEMES, ids=VALKEY_DRIVER_IDS)
+def test_valkey_parsing(url, location, valkey_driver, scheme, timeout_key,
+                        client_class_key):
+    mocked_cache_schemes = Env.CACHE_SCHEMES.copy()
+    mocked_cache_schemes.update({
+        'valkey': valkey_driver,
+        'valkeys': valkey_driver,
+    })
+    with mock.patch.object(Env, 'CACHE_SCHEMES', mocked_cache_schemes):
+        config = Env.cache_url_config(url)
+
+    if isinstance(location, list):
+        location = [loc.format(scheme=scheme) for loc in location]
+    else:
+        location = location.format(scheme=scheme)
+    assert config['BACKEND'] == valkey_driver
+    assert config['LOCATION'] == location
+
+
+@pytest.mark.parametrize('valkey_driver,scheme,timeout_key,client_class_key',
+                         VALKEY_DRIVER_SCHEMES, ids=VALKEY_DRIVER_IDS)
+def test_valkey_options_parsing(valkey_driver, scheme, timeout_key,
+                                client_class_key):
+    mocked_cache_schemes = Env.CACHE_SCHEMES.copy()
+    mocked_cache_schemes.update({
+        'valkey': valkey_driver,
+        'valkeys': valkey_driver,
+    })
+    with mock.patch.object(Env, 'CACHE_SCHEMES', mocked_cache_schemes):
+        config = Env.cache_url_config(
+            'valkey://127.0.0.1:6379/1?timeout=None&client_class=foo.Client')
+
+    assert config[timeout_key] is None
+    assert config['OPTIONS'] == {client_class_key: 'foo.Client'}
+
+
+@pytest.mark.parametrize(
+    'url,backend,location',
+    [
+        ('valkey://127.0.0.1:6379/1', 'django_valkey.cache.ValkeyCache',
+         'valkey://127.0.0.1:6379/1'),
+        ('valkey://127.0.0.1:6379/1',
+         'django.core.cache.backends.redis.RedisCache',
+         'redis://127.0.0.1:6379/1'),
+        ('redis://127.0.0.1:6379/1', 'django_valkey.cache.ValkeyCache',
+         'redis://127.0.0.1:6379/1'),
+    ],
+    ids=['valkey_to_django_valkey', 'valkey_to_django',
+         'redis_to_django_valkey'],
+)
+def test_valkey_custom_backend(url, backend, location):
+    config = Env.cache_url_config(url, backend=backend)
+
+    assert config['BACKEND'] == backend
+    assert config['LOCATION'] == location
+
+
 @pytest.mark.parametrize('redis_driver,client_class_key,password_key',
     [
         ('django.core.cache.backends.redis.RedisCache', 'client_class', 'password'),

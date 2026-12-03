@@ -39,6 +39,7 @@ from .compat import (
     DJANGO_POSTGRES,
     PYMEMCACHE_DRIVER,
     REDIS_DRIVER,
+    VALKEY_CACHE_DRIVER,
 )
 from .fileaware_mapping import FileAwareMapping
 
@@ -170,8 +171,8 @@ class Env:
         'rediscache': REDIS_DRIVER,
         'redis': REDIS_DRIVER,
         'rediss': REDIS_DRIVER,
-        'valkey': REDIS_DRIVER,
-        'valkeys': REDIS_DRIVER,
+        'valkey': VALKEY_CACHE_DRIVER,
+        'valkeys': VALKEY_CACHE_DRIVER,
     }
     _CACHE_BASE_OPTIONS = [
         'TIMEOUT',
@@ -820,7 +821,7 @@ class Env:
             location = location[0]
 
         config = {
-            'BACKEND': cls.CACHE_SCHEMES[url.scheme],
+            'BACKEND': backend or cls.CACHE_SCHEMES[url.scheme],
             'LOCATION': location,
         }
 
@@ -845,6 +846,10 @@ class Env:
         elif url.scheme.startswith(('redis', 'valkey')):
             if url.hostname:
                 scheme = url.scheme.replace('cache', '')
+                # Only django-valkey understands the valkey schemes, the
+                # redis-py based backends need their redis equivalents
+                if not config['BACKEND'].startswith('django_valkey.'):
+                    scheme = scheme.replace('valkey', 'redis')
             else:
                 scheme = 'unix'
             locations = [scheme + '://' + loc + url.path
@@ -855,9 +860,6 @@ class Env:
                 config['LOCATION'] = locations
 
             cls._redis_set_db_in_location(config, url, parsed_query, locations)
-
-        if backend:
-            config['BACKEND'] = backend
 
         if parsed_query:
             config_options = {}
