@@ -39,6 +39,8 @@ from .compat import (
     DJANGO_POSTGRES,
     PYMEMCACHE_DRIVER,
     REDIS_DRIVER,
+    VALKEY_CHANNELS_DRIVER,
+    VALKEY_PUBSUB_CHANNELS_DRIVER,
 )
 from .fileaware_mapping import FileAwareMapping
 
@@ -221,6 +223,10 @@ class Env:
         "rediss": "channels_redis.core.RedisChannelLayer",
         "redis+pubsub": "channels_redis.pubsub.RedisPubSubChannelLayer",
         "rediss+pubsub": "channels_redis.pubsub.RedisPubSubChannelLayer",
+        "valkey": VALKEY_CHANNELS_DRIVER,
+        "valkeys": VALKEY_CHANNELS_DRIVER,
+        "valkey+pubsub": VALKEY_PUBSUB_CHANNELS_DRIVER,
+        "valkeys+pubsub": VALKEY_PUBSUB_CHANNELS_DRIVER,
     }
 
     def __init__(self, **scheme):
@@ -974,6 +980,10 @@ class Env:
             config["BACKEND"] = cls.CHANNELS_SCHEMES[url.scheme]
             if url.scheme.startswith(("redis", "valkey")):
                 redis_scheme, *_ = url.scheme.split("+")
+                # Only channels-valkey understands the valkey schemes, the
+                # channels-redis layers need their redis equivalents
+                if not config["BACKEND"].startswith("channels_valkey."):
+                    redis_scheme = redis_scheme.replace("valkey", "redis")
                 config["CONFIG"] = {
                     "hosts": [url._replace(scheme=redis_scheme).geturl()]
                 }

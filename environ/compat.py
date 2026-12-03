@@ -29,6 +29,19 @@ def choose_rediscache_driver():
     return 'redis_cache.RedisCache'
 
 
+def choose_valkey_channels_drivers():
+    """Choose the channel layers for Valkey."""
+
+    # use channels-valkey whenever it's available
+    if find_spec('channels_valkey'):
+        return ('channels_valkey.core.ValkeyChannelLayer',
+                'channels_valkey.pubsub.ValkeyPubSubChannelLayer')
+
+    # fallback to channels-redis
+    return ('channels_redis.core.RedisChannelLayer',
+            'channels_redis.pubsub.RedisPubSubChannelLayer')
+
+
 def choose_postgres_driver():
     """Backward compatibility for postgresql driver."""
     return 'django.db.backends.postgresql'
@@ -46,6 +59,11 @@ def choose_pymemcache_driver():
 
 REDIS_DRIVER = choose_rediscache_driver()
 """The name of the RedisCache driver."""
+
+VALKEY_CHANNELS_DRIVER, VALKEY_PUBSUB_CHANNELS_DRIVER = (
+    choose_valkey_channels_drivers()
+)
+"""The names of the Valkey channel layers."""
 
 DJANGO_POSTGRES = choose_postgres_driver()
 """The name of the PostgreSQL driver."""
