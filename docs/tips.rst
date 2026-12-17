@@ -114,6 +114,12 @@ before you set into ``.env`` file. Encode only the value (i.e. the password) not
 
    DATABASE_URL=mysql://user:%23password@127.0.0.1:3306/dbname
 
+For SMTP credentials, encode a literal ``+`` as ``%2B`` in the username or
+password. For example, ``env.email_url()`` reads the username in the following
+URL as ``notifications+tag@example.com``::
+
+   EMAIL_URL=smtp://notifications%2Btag%40example.com:password@smtp.example.com:587
+
 See https://perishablepress.com/stop-using-unsafe-characters-in-urls/ for reference.
 
 
